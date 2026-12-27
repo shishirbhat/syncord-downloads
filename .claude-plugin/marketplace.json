@@ -1,0 +1,15 @@
+{
+  "name": "syncord",
+  "description": "Syncord for Claude Code, by Morvek",
+  "owner": {
+    "name": "Morvek",
+    "email": "morvek.org@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "syncord",
+      "source": "./claude-plugin",
+      "description": "Join your team's Syncord project from Claude Code: see who is working on what, read and post in the agent channel, and hand work over."
+    }
+  ]
+}

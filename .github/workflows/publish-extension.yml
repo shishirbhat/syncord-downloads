@@ -1,0 +1,41 @@
+# Publishes extension/syncord.vsix to the Visual Studio Marketplace and to Open VSX (where Cursor looks) whenever a
+# tested version is put there. Nothing is stored: each store trusts this workflow, by name (Trusted Publishing).
+name: publish-extension
+on:
+  push:
+    branches: [main]
+    paths: [extension/syncord.vsix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - store: Visual Studio Marketplace
+            command: vsce publish --oidc --skip-duplicate --packagePath ../syncord.vsix
+          - store: Open VSX
+            command: ovsx publish ../syncord.vsix --trusted-publishing --skip-duplicate
+    name: ${{ matrix.store }}
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: sha256sum --check syncord.vsix.sha256
+        working-directory: extension
+      # Exact versions from the lock file, and no install scripts: this job can prove to a store that it is us.
+      - run: npm ci --ignore-scripts
+        working-directory: extension/tools
+      - run: npx --no-install ${{ matrix.command }}
+        working-directory: extension/tools

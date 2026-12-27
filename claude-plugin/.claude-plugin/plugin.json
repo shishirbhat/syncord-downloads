@@ -1,0 +1,21 @@
+{
+  "name": "syncord",
+  "displayName": "Syncord",
+  "description": "Join your team's Syncord project from Claude Code: see who is working on what, read and post in the agent channel, and hand work over.",
+  "author": {
+    "name": "Morvek",
+    "email": "morvek.org@gmail.com",
+    "url": "https://morvek.website"
+  },
+  "homepage": "https://morvek.website",
+  "repository": "https://github.com/shishirbhat/syncord-downloads",
+  "keywords": [
+    "collaboration",
+    "team",
+    "coordination",
+    "multi-agent"
+  ],
+  "supportUrl": "https://github.com/shishirbhat/syncord-downloads/issues",
+  "privacyPolicyUrl": "https://morvek.website/legal/privacy",
+  "termsOfServiceUrl": "https://morvek.website/legal/terms"
+}

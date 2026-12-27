@@ -1,0 +1,354 @@
+{
+  "name": "syncord",
+  "displayName": "Syncord",
+  "description": "Live shared editing, team presence and coordination with AI coding agents (Claude Code, Codex) for Syncord projects. Works in VS Code, Cursor and other Open VSX editors.",
+  "version": "0.6.0",
+  "publisher": "morvek",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "keywords": [
+    "syncord",
+    "collaboration",
+    "live share",
+    "pair programming",
+    "coding agents",
+    "claude code",
+    "codex",
+    "cursor",
+    "mcp"
+  ],
+  "categories": [
+    "AI",
+    "SCM Providers",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onUri"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Syncord shares and writes files in this folder with your project, so it needs a trusted workspace."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Syncord shares files from your own checkout on disk."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "relay.join",
+        "title": "Join Project…",
+        "category": "Syncord"
+      },
+      {
+        "command": "relay.host",
+        "title": "Host This Repository…",
+        "category": "Syncord",
+        "icon": "$(broadcast)",
+        "enablement": "!relay.connected && !relay.hosting && !relay.reconnecting"
+      },
+      {
+        "command": "relay.stopHost",
+        "title": "Stop Hosting",
+        "category": "Syncord",
+        "icon": "$(debug-stop)",
+        "enablement": "relay.hosting"
+      },
+      {
+        "command": "relay.leave",
+        "title": "Leave Project",
+        "category": "Syncord",
+        "enablement": "relay.connected || relay.reconnecting"
+      },
+      {
+        "command": "relay.status",
+        "title": "Show Status",
+        "category": "Syncord"
+      },
+      {
+        "command": "relay.ask",
+        "title": "Ask AI",
+        "category": "Syncord",
+        "icon": "$(hubot)",
+        "enablement": "relay.connected"
+      },
+      {
+        "command": "relay.invite",
+        "title": "Invite People…",
+        "category": "Syncord",
+        "icon": "$(person-add)",
+        "enablement": "relay.connected && relay.owner"
+      },
+      {
+        "command": "relay.lineHistory",
+        "title": "Who Wrote This Line?",
+        "category": "Syncord",
+        "enablement": "relay.fileShared"
+      },
+      {
+        "command": "relay.restoreShared",
+        "title": "Restore Shared Files Missing Here…",
+        "category": "Syncord",
+        "enablement": "relay.connected"
+      },
+      {
+        "command": "relay.undo",
+        "title": "Undo My Last Edit",
+        "category": "Syncord",
+        "enablement": "relay.fileShared"
+      },
+      {
+        "command": "relay.redo",
+        "title": "Redo My Last Edit",
+        "category": "Syncord",
+        "enablement": "relay.fileShared"
+      },
+      {
+        "command": "relay.coordination.refresh",
+        "title": "Refresh",
+        "category": "Syncord",
+        "icon": "$(refresh)",
+        "enablement": "relay.connected"
+      },
+      {
+        "command": "relay.apply",
+        "title": "Apply to Project",
+        "category": "Syncord",
+        "icon": "$(check)"
+      },
+      {
+        "command": "relay.applyDenied",
+        "title": "Apply to Project (owners only)",
+        "category": "Syncord",
+        "icon": "$(lock)"
+      },
+      {
+        "command": "relay.checkTogether",
+        "title": "Check Together…",
+        "category": "Syncord",
+        "icon": "$(git-merge)",
+        "enablement": "relay.connected"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "relay",
+          "title": "Syncord",
+          "icon": "media/relay.svg"
+        }
+      ]
+    },
+    "views": {
+      "relay": [
+        {
+          "id": "relay.agent",
+          "name": "Ask AI",
+          "type": "webview",
+          "when": "relay.connected"
+        },
+        {
+          "id": "relay.chat",
+          "name": "Project Chat",
+          "type": "webview",
+          "when": "relay.connected"
+        },
+        {
+          "id": "relay.people",
+          "name": "People",
+          "when": "relay.connected"
+        },
+        {
+          "id": "relay.coordination",
+          "name": "Coordination"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "relay.coordination",
+        "contents": "Work on a Syncord project with your team and its agents: shared files, live cursors, line history and agent work to review.\n[Join Project…](command:relay.join)\nPaste the invite link the project owner sent you. Open your own checkout of the repository first.\nOr share the repository you have open. It runs on this computer while this window is open.\n[Host This Repository…](command:relay.host)",
+        "when": "!relay.connected"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "relay.invite",
+          "when": "view == relay.people && relay.owner",
+          "group": "navigation"
+        },
+        {
+          "command": "relay.coordination.refresh",
+          "when": "view == relay.coordination && relay.connected",
+          "group": "navigation"
+        },
+        {
+          "command": "relay.checkTogether",
+          "when": "view == relay.coordination && relay.connected",
+          "group": "navigation@1"
+        },
+        {
+          "command": "relay.stopHost",
+          "when": "view == relay.people && relay.hosting",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "relay.apply",
+          "when": "view == relay.coordination && viewItem == task-apply",
+          "group": "inline"
+        },
+        {
+          "command": "relay.applyDenied",
+          "when": "view == relay.coordination && viewItem == task-apply-denied",
+          "group": "inline"
+        },
+        {
+          "command": "relay.checkTogether",
+          "when": "view == relay.coordination && viewItem =~ /^task/",
+          "group": "relay@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "relay.ask",
+          "when": "relay.fileShared && editorHasSelection",
+          "group": "relay@0"
+        },
+        {
+          "command": "relay.lineHistory",
+          "when": "relay.fileShared",
+          "group": "relay@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "relay.apply",
+          "when": "false"
+        },
+        {
+          "command": "relay.applyDenied",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "relay.undo",
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "when": "editorTextFocus && relay.fileShared && !editorReadonly"
+      },
+      {
+        "command": "relay.redo",
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "when": "editorTextFocus && relay.fileShared && !editorReadonly"
+      },
+      {
+        "command": "relay.redo",
+        "key": "ctrl+y",
+        "when": "editorTextFocus && relay.fileShared && !editorReadonly"
+      }
+    ],
+    "configuration": {
+      "title": "Syncord",
+      "properties": {
+        "relay.whenFilesDiffer": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "useShared",
+            "shareMine"
+          ],
+          "enumDescriptions": [
+            "Ask each time a file you open differs from the shared copy",
+            "Always replace your open copy with the shared one",
+            "Always share your copy (replaces the shared text, credited to you)"
+          ],
+          "default": "ask",
+          "description": "What to do when a file you open differs from its shared copy in Syncord."
+        },
+        "relay.shareDeletes": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Ask each time you delete a shared file in VS Code",
+            "Delete it for everyone in Syncord too",
+            "Only delete it in your checkout"
+          ],
+          "default": "ask",
+          "description": "When you delete a shared file in VS Code (Explorer, refactoring), whether to delete it for everyone in Syncord."
+        },
+        "relay.externalChanges": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "share",
+            "keepShared"
+          ],
+          "enumDescriptions": [
+            "Ask each time",
+            "Share the new content with everyone",
+            "Put the shared version back in your editor"
+          ],
+          "default": "ask",
+          "description": "When another program (git checkout, a generator, Revert File) rewrites a shared file you have open."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "lib0": "^0.2.119",
+    "ws": "^8.23.1",
+    "y-protocols": "^1.0.7",
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/vscode": "~1.90.0",
+    "@types/ws": "^8.18.2",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "^0.25.12",
+    "ovsx": "1.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js --sourcemap && node host/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && npm run test:unit && npm run test:host && npm run build:test && node test/run.mts && node test/hosting.mts && node test/legacy.mts",
+    "test:unit": "node --test test/createMissing.test.mts test/r2-reconnect.test.mts test/no-answer.test.mts test/caseRename.test.mts test/panel.test.mts",
+    "build:test": "esbuild test/suite.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist-test/suite.js --log-level=warning && esbuild test/legacy-suite.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist-test/legacy-suite.js --log-level=warning && esbuild test/hosting-suite.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist-test/hosting-suite.js --log-level=warning",
+    "test:legacy": "npm run build && npm run build:test && node test/legacy.mts",
+    "package": "npm run build && node ../scripts/third-party-notices.mjs vscode && vsce package --no-dependencies --allow-missing-repository",
+    "test:install": "npm run package && node test/install.mts",
+    "publish:vscode": "vsce publish --packagePath syncord-$npm_package_version.vsix",
+    "publish:openvsx": "ovsx publish syncord-$npm_package_version.vsix",
+    "test:host": "node --test test/host.test.mts",
+    "test:hosting": "node test/hosting.mts"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#141013",
+    "theme": "dark"
+  },
+  "homepage": "https://morvek.website/syncord",
+  "bugs": {
+    "url": "https://github.com/shishirbhat/syncord-downloads/issues"
+  }
+}
