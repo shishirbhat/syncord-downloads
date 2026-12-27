@@ -5,6 +5,7 @@ The finished Syncord apps, their updates, and Syncord for the tools you already 
 | I want | Get it here |
 |---|---|
 | The Syncord app for Mac, Windows or Linux | [morvek.website/download](https://morvek.website/download) |
+| Syncord in Codex | `codex plugin marketplace add shishirbhat/syncord-downloads`, then `codex plugin add syncord@syncord`. [More](plugins/syncord/README.md) |
 | Syncord in Claude Code | `/plugin marketplace add shishirbhat/syncord-downloads`, then `/plugin install syncord@syncord`. [More](claude-plugin/README.md) |
 | Syncord in VS Code or Cursor | [The latest extension](extension/syncord.vsix): download it, then run **Extensions: Install from VSIX…** |
 

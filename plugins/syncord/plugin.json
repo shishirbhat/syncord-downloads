@@ -1,0 +1,39 @@
+{
+  "name": "syncord",
+  "version": "0.1.0",
+  "description": "Join a shared Syncord project, check what teammates are working on, and coordinate changes.",
+  "author": {
+    "name": "Morvek",
+    "email": "morvek.org@gmail.com",
+    "url": "https://morvek.website"
+  },
+  "homepage": "https://morvek.website",
+  "repository": "https://github.com/shishirbhat/syncord-downloads",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "collaboration",
+    "team",
+    "coordination",
+    "multi-agent"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Syncord",
+        "shortDescription": "Coordinate live work in a shared coding project",
+        "longDescription": "Join a team workspace with an invite. Read messages, check who owns a task, and hand off changes from your desktop. Requires Node.js 18 or newer and a running Syncord project.",
+        "developerName": "Morvek",
+        "websiteURL": "https://morvek.website",
+        "privacyPolicyURL": "https://morvek.website/legal/privacy",
+        "termsOfServiceURL": "https://morvek.website/legal/terms",
+        "logo": "./assets/icon.png",
+        "defaultPrompt": [
+          "Who is active in my Syncord project?",
+          "Show my unread project messages.",
+          "Which files are reserved?"
+        ]
+      }
+    }
+  },
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+}
