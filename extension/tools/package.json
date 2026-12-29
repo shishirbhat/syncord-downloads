@@ -263,6 +263,12 @@
     "configuration": {
       "title": "Syncord",
       "properties": {
+        "relay.shareUsage": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Not switched on yet: this version sends nothing. Later, on days you edit shared files, send Morvek a random profile ID shared across opted-in installed clients and the editor name. No code, paths or account details. Activity expires after 35 days. Requires editor telemetry."
+        },
         "relay.whenFilesDiffer": {
           "type": "string",
           "enum": [

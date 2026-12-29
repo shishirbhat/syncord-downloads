@@ -53,3 +53,13 @@ No project yet? You can host one yourself in two minutes: install [Syncord for V
 - **No Syncord tools in Claude Code:** check that `node --version` says 18 or newer, then restart Claude Code.
 
 Help and problems: [issues](https://github.com/shishirbhat/syncord-downloads/issues) or morvek.org@gmail.com. Please report security problems by email. [Privacy](https://morvek.website/legal/privacy) · [Terms](https://morvek.website/legal/terms)
+
+## Optional usage reporting
+
+**Not switched on yet: this version sends no reports.** Once it is, it stays off by default. Under **Help → Usage privacy** in Syncord Desktop on the same computer, choose
+the plugin to enable or disable reporting. A successful edit, message, assignment or task update
+can send Morvek a random profile ID shared across opted-in installed clients and the plugin type.
+The collector keeps one activity record per UTC day for 35 days. It receives no prompts, code,
+credentials or project information in the report. Polling, joining and opening files do not count.
+If you run the plugin without the desktop app, leave reporting off or remove the
+`~/.syncord/usage/claude-code.enabled` file to revoke an earlier opt-in.

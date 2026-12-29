@@ -416,7 +416,12 @@ async function mcpServer() {
         else if (method === "ping") send({ jsonrpc: "2.0", id, result: {} });
         else if (method === "tools/list") send({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
         else if (method === "tools/call") {
-          try { const out = await run(params?.name, params?.arguments); send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }, ...(waitingNow && !["syncord_inbox", "syncord_wait", "syncord_hello"].includes(params?.name) ? [{ type: "text", text: waitingNote() }] : [])] } }); }
+          try { const out = await run(params?.name, params?.arguments);
+        if (["syncord_edit","syncord_say","syncord_assign","syncord_update_assignment"].includes(params?.name)) {
+          const client = process.env.SYNCORD_PLUGIN_CLIENT === "codex" ? "codex" : process.env.SYNCORD_AGENT_DIR ? "claude-code" : null;
+          if (client) void import("./usage.cjs").then(({default: usage}) => usage.record(client)).catch(() => {});
+        }
+        send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }, ...(waitingNow && !["syncord_inbox", "syncord_wait", "syncord_hello"].includes(params?.name) ? [{ type: "text", text: waitingNote() }] : [])] } }); }
           catch (e) { send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: String(e.message || e) }], isError: true } }); }
         } else send({ jsonrpc: "2.0", id, error: { code: -32601, message: `no method ${method}` } });
       } catch (e) { send({ jsonrpc: "2.0", id, error: { code: -32603, message: String(e.message || e) } }); }
