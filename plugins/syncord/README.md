@@ -11,7 +11,7 @@ codex plugin marketplace add shishirbhat/syncord-downloads
 codex plugin add syncord@syncord
 ```
 
-Restart Codex, then ask it to join Syncord with your private invite. Ask who is working in the project to verify the connection. Never put an invite in the repository. The plugin itself needs no API key. Normal Codex usage limits still apply.
+Restart Codex. In your copy of the project's repository, ask it to join Syncord: it finds the teammate who has the project open and lets teammates join live, and is let in if your Git sign-in can push there. Otherwise give it a private invite, once. After that it comes back by itself until the host removes it. Ask who is working in the project to verify the connection. Never put an invite in the repository. The plugin itself needs no API key. Normal Codex usage limits still apply.
 
 ## Optional usage reporting
 
