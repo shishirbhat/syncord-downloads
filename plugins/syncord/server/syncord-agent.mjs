@@ -157,8 +157,9 @@ async function call(s, method, path, body) {
 
 const PRESENCE = "refs/relay/presence/", SEEN = "refs/relay/agent-presence/";
 /** Git in the project's copy, without its hooks or programs, and without ever asking for a password. */
+const GIT_WAIT = Number(process.env.SYNCORD_GIT_TIMEOUT) || 30_000;
 const repoGit = (dir, ...a) => new Promise((ok, no) => execFile("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...a],
-  { cwd: dir, timeout: 30_000, maxBuffer: 1 << 24, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, out) => (e ? no(e) : ok(out.trim()))));
+  { cwd: dir, timeout: GIT_WAIT, maxBuffer: 1 << 24, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, out) => (e ? no(e) : ok(out.trim()))).stdin?.end());
 
 /**
  * The teammate who has this repository open to others right now. A host that allows it writes its address into the shared
@@ -223,9 +224,11 @@ async function joinHere(dir, agent, model, person, want, known) {
   if (existsSync(KEY)) joinUrl = await start().then(enter).catch((e) => { if (e.status !== 403 || /removed/.test(e.message)) throw e; });
   if (!joinUrl) {
     const c = await start();
-    const commit = await repoGit(host.root, "-c", `user.name=${String(agent).replace(/[<>\n]/g, "")}`, "-c", "user.email=join@relay.invalid", "commit-tree", "HEAD^{tree}", "-m", `join ${c.nonce}`);
+    // An empty commit: pushing it is the whole proof. The project's files would take minutes, and could hold work nobody shared yet.
+    const nothing = await repoGit(host.root, "hash-object", "-t", "tree", "-w", "--stdin");
+    const commit = await repoGit(host.root, "-c", `user.name=${String(agent).replace(/[<>\n]/g, "")}`, "-c", "user.email=join@relay.invalid", "commit-tree", nothing, "-m", `join ${c.nonce}`);
     await repoGit(host.root, "push", "--quiet", "--no-verify", "origin", `${commit}:refs/relay/join/${c.nonce}`)
-      .catch(() => fail(`${host.name} has this project open, but this agent's Git sign-in can't push here, so it can't show that it belongs to the team. Join once with an invite link. After that it comes back by itself.`));
+      .catch((e) => fail(e.killed ? `${host.name} has this project open, but Git took too long to reach the shared repository. Try again.` : `${host.name} has this project open, but this agent's Git sign-in can't push here, so it can't show that it belongs to the team. Join once with an invite link. After that it comes back by itself.`));
     joinUrl = await enter(c);
   }
   if (typeof joinUrl !== "string" || !joinUrl.startsWith(`${host.live}/join#`)) fail("The project sent an unexpected answer.");
