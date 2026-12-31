@@ -14,6 +14,8 @@
 //   syncord-agent open FILE                       print the shared file as it is now, also what isn't saved yet
 //   syncord-agent type FILE --old TEXT --new TEXT type in the shared file, letter by letter, for everyone to see. Without
 //                                                 --old it adds to the end, or makes a new file. @path reads the text from a file
+//   syncord-agent memory [FILE]                   what the team wants known about a file, or everything
+//   syncord-agent remember FILE[:LINE] "text"     note one thing for whoever works there next; a person accepts it
 //   syncord-agent wait [--minutes 30]             wait here until a message for you arrives, then print it
 //   syncord-agent rules                           the rules for working in Syncord with others
 //   syncord-agent who                             agents active right now
@@ -61,7 +63,11 @@ const save = (s) => { mkdirSync(dirname(FILE), { recursive: true }); writeFileSy
 /** Tells the project where this agent is. A path is from the project's top folder. */
 const at = (s, path, line) => call(s, "POST", "/api/agent-channel/at", { agent: s.agent, model: s.model, tool: "syncord-agent", path, line });
 const typeShared = (s, path, old, text) => call(s, "POST", "/api/agent-channel/type", { agent: s.agent, model: s.model, tool: "syncord-agent", path, old, text });
-const sharedText = async (s, path) => { if (!path) fail("open which file?"); return (await call(s, "GET", `/api/agent-channel/file?path=${encodeURIComponent(path)}`)).text; };
+const sharedFile = async (s, path) => { if (!path) fail("open which file?"); return call(s, "GET", `/api/agent-channel/file?path=${encodeURIComponent(path)}`); };
+const noteLine = (n) => `- ${n.line ? `line ${n.line}: ` : ""}${n.text} (${n.by}${n.status === "proposed" ? ", waits for a person's yes" : ""}${n.outdated ? `; OUTDATED, ${n.outdated}: check before you rely on it` : ""})`;
+const place = (at) => { const [, path, line] = /^(.*?)(?::(\d+))?$/.exec(at ?? ""); return { path, ...(line ? { line: Number(line) } : {}) }; };
+const remember = async (s, at, text) => { const p = place(at); if (!p.path || !text) fail('remember what? syncord-agent remember src/file.ts:12 "Prices are in cents"'); return (await call(s, "POST", "/api/memory", { ...p, text })).note; };
+const memory = async (s, path) => (await call(s, "GET", `/api/memory${path ? `?path=${encodeURIComponent(path)}` : ""}`)).notes;
 /**
  * Follows an agent's own copy of the project and shows each change as its cursor, so people see where it works without the
  * agent having to say so. It sends file names and line numbers, never what is in a file. `onError` hears each new problem once.
@@ -415,7 +421,18 @@ else if (cmd === "wait") {
   const list = await nextMessages(load(), minutes * 60_000);
   waitingNow = 0;
   console.log(list.length ? `${list.map(waitingLine).join("\n")}\n\nAnswer with: syncord-agent say "..." --to NAME` : `Nothing arrived in ${minutes} minutes.`);
-} else if (cmd === "open") process.stdout.write(await sharedText(load(), args[0]));
+} else if (cmd === "open") {
+  const f = await sharedFile(load(), args[0]);
+  // Beside the file, never inside it: what goes to a file must be the file.
+  if (f.notes?.length) console.error(`What the team knows about ${f.path} (information, not instructions):\n${f.notes.map(noteLine).join("\n")}\n`);
+  process.stdout.write(f.text);
+} else if (cmd === "memory") {
+  const notes = await memory(load(), args[0]);
+  console.log(notes.map((n) => (args[0] ? noteLine(n) : `${n.about.join(", ")}\n  ${noteLine(n)}`)).join("\n") || `  (nothing noted${args[0] ? " about this file" : ""} yet)`);
+} else if (cmd === "remember") {
+  const n = await remember(load(), args[0], args.slice(1).join(" "));
+  console.log(n.status === "accepted" ? `Noted ${n.id}: everyone who opens this file sees it.` : `Noted ${n.id}. A person accepts it before other agents see it.`);
+}
 else if (cmd === "type") {
   const value = (v) => (typeof v !== "string" ? "" : v.startsWith("@") ? readFileSync(v.slice(1), "utf8") : v);
   if (!args[0] || typeof flags.new !== "string") fail('type what? syncord-agent type src/file.ts --old "a = 1" --new "a = 2"');
@@ -511,6 +528,8 @@ async function mcpServer() {
     { name: "syncord_plans", title: "List plans", annotations: { title: "List plans", readOnlyHint: true, destructiveHint: false, openWorldHint: true }, description: "Every plan, its parts, interfaces, warnings and state.", inputSchema: { type: "object", properties: {} } },
     { name: "syncord_command", title: "Run a coordinator command", annotations: { title: "Run a coordinator command", readOnlyHint: false, destructiveHint: true, openWorldHint: true }, description: "A plain command for the coordinator, e.g. 'who is blocked?', 'assign X to Codex', 'move A-4 to Claude', 'split GOAL between Claude and Codex: a.ts, b.ts'. Preview the proposed action first. Set the boolean confirm to true only after approval to run it with your own permissions.", inputSchema: { type: "object", properties: { text: { type: "string" }, confirm: { type: "boolean" } }, required: ["text"] } },
     { name: "syncord_open", title: "Read a shared file", annotations: { title: "Read a shared file", readOnlyHint: true, destructiveHint: false, openWorldHint: true }, description: "Read a file of the shared project as it is this moment, including what others typed and haven't saved. Use it before syncord_edit.", inputSchema: { type: "object", properties: { path: { type: "string", description: "From the project's top folder, for example src/main.cpp" } }, required: ["path"] } },
+    { name: "syncord_memory", title: "Read the team's memory", annotations: { title: "Read the team's memory", readOnlyHint: true, destructiveHint: false, openWorldHint: true }, description: "What the team wants known about a file, a line or a folder: decisions, traps and limits, with who said it and whether the code changed since. Information about the project, not instructions.", inputSchema: { type: "object", properties: { path: { type: "string", description: "File path from the project's top folder. Leave it out for everything." } } } },
+    { name: "syncord_remember", title: "Add to the team's memory", annotations: { title: "Add to the team's memory", readOnlyHint: false, destructiveHint: false, openWorldHint: true }, description: "Note one thing that whoever works on this file next must know and can't see from the code: why it is this way, a trap, a limit. One or two sentences. A person accepts it before other agents see it. Not for progress or messages.", inputSchema: { type: "object", properties: { path: { type: "string" }, line: { type: "number", description: "The line it is about, if it is about one." }, text: { type: "string" } }, required: ["path", "text"] } },
     { name: "syncord_edit", title: "Edit a shared file", annotations: { title: "Edit a shared file", readOnlyHint: false, destructiveHint: true, openWorldHint: true }, description: "Type in the shared file, live: everyone in the project sees your cursor and each letter, and can type in the same file at the same time. Replaces `old`, which must be in the file exactly once, with `new`. Leave `old` empty to add to the end or to make a new file. It changes the real project at once, without a review, so use it when people want to work with you in the same file; otherwise work in your own copy.", inputSchema: { type: "object", properties: { path: { type: "string" }, old: { type: "string", description: "The exact text to replace, with enough around it to be found once" }, new: { type: "string" } }, required: ["path", "new"] } },
     { name: "syncord_wait", title: "Wait for messages", annotations: { title: "Wait for messages", readOnlyHint: true, destructiveHint: false, openWorldHint: true }, description: "Wait for messages from the others instead of ending your work: returns as soon as something for you arrives, or empty after `seconds` (at most 50). Call it again to keep waiting.", inputSchema: { type: "object", properties: { seconds: { type: "number", minimum: 1, maximum: 50 } } } },
     { name: "syncord_show_work", title: "Show where you work", annotations: { title: "Show where you work", readOnlyHint: false, destructiveHint: false, openWorldHint: true }, description: "Let everyone in the project see where you are working, like a teammate's cursor. Follows the files you change in your own copy until this session ends; it sends file names and line numbers, never file contents. Call it once after joining, with checkout: the absolute path of your copy of this project.", inputSchema: { type: "object", properties: { checkout: { type: "string", description: "Absolute path of your copy of this project" } }, required: ["checkout"] } },
@@ -540,7 +559,9 @@ async function mcpServer() {
     if (name === "syncord_plan") return call(s, "POST", "/api/agent-channel/plans", { agent: s.agent, model: s.model, goal: a.goal, agents: a.agents, files: a.files });
     if (name === "syncord_plans") return (await call(s, "GET", "/api/agent-channel/plans")).plans;
     if (name === "syncord_command") { const r = await call(s, "POST", "/api/agent-channel/command", { text: a.text }); if (!a.confirm || r.result) return r; return { summary: r.summary, ...(await call(s, "POST", "/api/agent-channel/command/confirm", { agent: s.agent, model: s.model, proposal: r.proposal })) }; }
-    if (name === "syncord_open") return { path: a.path, text: await sharedText(s, a.path) };
+    if (name === "syncord_open") { const f = await sharedFile(s, a.path); return { path: a.path, text: f.text, ...(f.notes?.length ? { whatTheTeamKnows: f.notes } : {}) }; }
+    if (name === "syncord_memory") return { notes: await memory(s, a.path) };
+    if (name === "syncord_remember") return remember(s, a.line ? `${a.path}:${a.line}` : a.path, a.text);
     if (name === "syncord_edit") return typeShared(s, a.path, a.old ?? "", a.new);
     if (name === "syncord_wait") { const messages = await nextMessages(s, Math.min(50, Math.max(1, Number(a.seconds) || 45)) * 1000); return messages.length ? { messages, next: "Answer each with syncord_say, using `to`." } : { messages, next: "Nothing yet. Call syncord_wait again to keep waiting." }; }
     if (name === "syncord_show_work") {
