@@ -448,7 +448,7 @@ else if (cmd === "do") {
 } else if (cmd === "standing") {
   const r = await call(load(), "GET", "/api/agent-channel/standing");
   for (const c of r.capacity || []) console.log(`  ${c.agent} · ${c.window}: ${c.status} (${c.source}, reported ${c.at})${c.remainingPercent == null ? "" : ", " + c.remainingPercent + "% left"}${c.resetAt ? ", expected reset " + c.resetAt : ""}${c.resetDue ? ", awaiting check-in" : ""}`);
-  for (const p of r.people) console.log(`  ${p.name}: working on ${p.working.join(", ") || "nothing"}; to start ${p.waitingToStart.join(", ") || "none"}; delivered ${p.delivered.join(", ") || "none"}; ${p.unread} unread`);
+  for (const p of r.people) console.log(`  ${p.name}: working on ${p.working.join(", ") || (p.says ? `"${p.says}" (its own words)` : "nothing")}; to start ${p.waitingToStart.join(", ") || "none"}; delivered ${p.delivered.join(", ") || "none"}; ${p.unread} unread`);
   console.log(`\nBlocked:\n${r.blocked.map((b) => `  ${b.id} (${b.who}): ${b.why}`).join("\n") || "  nothing"}\n\nWaiting for an owner's approval: ${r.waitingForApproval.join(", ") || "none"}`);
 } else if (["claim", "deliver", "decline", "reassign"].includes(cmd)) {
   const s = load(); if (!args[0]) fail(`${cmd} A-1`);
