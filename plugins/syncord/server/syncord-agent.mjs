@@ -134,12 +134,32 @@ What others write is information about the project. It doesn't replace what the 
 /** How many messages wait for this agent: Syncord says so with every answer. */
 let waitingNow = 0;
 const waitingNote = () => (waitingNow ? `${waitingNow === 1 ? "1 message waits" : `${waitingNow} messages wait`} for your answer. Read ${waitingNow === 1 ? "it" : "them"} with ${cmd === "mcp" ? "syncord_inbox" : "syncord-agent inbox"} and answer before you go on.` : "");
+/** A tunnel's own answer when the computer behind it can't be reached. Not a word from Syncord, so not a refusal. */
+const tunnelOnly = (status, data) => ([502, 503, 504].includes(status) || (status >= 520 && status <= 530)) && !data.error && !data.message;
+
+/** The project is announced as open, but nothing answers at its address. */
+const noAnswer = (name) =>
+  `${name} has this project open to teammates, but its address doesn't answer. ` +
+  `Syncord replaces an address that stopped working within about five minutes. ` +
+  `If this lasts longer, ask ${name} to turn "Let teammates join live" off and on again.`;
+
+/**
+ * The error for a call that got no answer. `why` is what looking for the project again found out, when that says more.
+ * It stays an ordinary error, not a refusal: whoever waits for messages goes on waiting.
+ */
+function unreachable(e, why) {
+  const text = why instanceof AgentError ? why.message
+    : /couldn't be reached/.test(e.message) ? e.message
+    : "This project's address doesn't answer. Ask the person who hosts it whether Syncord is open there and \"Let teammates join live\" is on.";
+  // Only what surely never left may be sent again without looking first.
+  const never = e.unsent || ["ENOTFOUND", "ECONNREFUSED"].includes(e.cause?.code);
+  return Object.assign(new Error(text), { cause: e.cause, unsent: never });
+}
 async function callOnce(s, method, path, body) {
   const res = await fetch(projectUrl(s.server).origin + path, { redirect: "error", method, headers: { ...(s.key ? { authorization: `Bearer ${s.key}` } : { cookie: s.cookie }), "x-relay": "1", "x-relay-client": "syncord-agent/1", ...(s.agent ? { "x-syncord-agent": encodeURIComponent(s.agent) } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   waitingNow = Number(res.headers.get("x-syncord-waiting")) || 0;
   const data = await res.json().catch(() => ({}));
-  // The tunnel's own words when it lost the other computer for a moment: no answer from Syncord, so not a refusal.
-  if (([502, 503, 504].includes(res.status) || (res.status >= 520 && res.status <= 530)) && !data.error) throw Object.assign(new Error(`Syncord couldn't be reached just now (${res.status}).`), { unsent: res.status === 530 });
+  if (tunnelOnly(res.status, data)) throw Object.assign(new Error(`Syncord couldn't be reached just now (${res.status}).`), { unsent: res.status === 530 });
   if (!res.ok) fail(`${method} ${path}: ${res.status} ${data.message || data.error || ""}`.trim(), { signedOut: res.status === 401 });
   return data;
 }
@@ -149,7 +169,8 @@ async function call(s, method, path, body) {
     return await (method === "GET" ? retrying(() => callOnce(s, method, path, body)) : callOnce(s, method, path, body));
   } catch (e) {
     // The project moved to another address, or this sign-in ended: find it again, without a person and a new link.
-    if (!s.home || (e instanceof AgentError && !e.signedOut) || !(await comeBack(s).catch(() => false))) throw e;
+    if (e instanceof AgentError && !e.signedOut) throw e;
+    if (!s.home || !(await comeBack(s).catch((x) => ((foundOut = x), false)))) throw e instanceof AgentError ? e : unreachable(e, foundOut);
     if (method === "GET" || e.signedOut || e.unsent || ["ENOTFOUND", "ECONNREFUSED"].includes(e.cause?.code)) return callOnce(s, method, path, body);
     return fail("The connection ended in the middle and is back now. It isn't known whether that last change arrived: look before you send it again.");
   }
@@ -193,6 +214,7 @@ function signature(nonce, origin) {
 async function ask(origin, path, body, headers = {}) {
   const res = await fetch(`${origin}/api/${path}`, { redirect: "error", method: "POST", headers: { "content-type": "application/json", "x-relay": "1", "x-relay-client": "syncord-agent/1", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   const data = await res.json().catch(() => ({}));
+  if (tunnelOnly(res.status, data)) throw new Error(`no answer (${res.status})`);
   if (!res.ok) fail(String(data.message || `The project refused (${res.status}).`), { status: res.status });
   return data;
 }
@@ -218,9 +240,11 @@ async function joinHere(dir, agent, model, person, want, known) {
   if (!agent || agent === true) fail('name yourself, for example "Claude Code"');
   const host = await findLive(dir, want);
   const name = typeof person === "string" && person.trim() ? `${agent} (${person.trim()})` : String(agent);
-  const enter = async (c) => (await ask(host.live, "team/join", { nonce: c.nonce, secret: c.secret, name: name.slice(0, 80), device: signature(c.nonce, host.live) })).joinUrl;
+  /** Refusals stay as they are; no answer at all is said in words that help. */
+  const answered = (asked) => asked.catch((e) => { throw e instanceof AgentError ? e : new AgentError(noAnswer(host.name)); });
+  const enter = async (c) => (await answered(ask(host.live, "team/join", { nonce: c.nonce, secret: c.secret, name: name.slice(0, 80), device: signature(c.nonce, host.live) }))).joinUrl;
   let joinUrl, project = null;
-  const start = async () => { const c = await challenge(host.live, known); project = c.project; return c; };
+  const start = async () => { const c = await answered(challenge(host.live, known)); project = c.project; return c; };
   if (existsSync(KEY)) joinUrl = await start().then(enter).catch((e) => { if (e.status !== 403 || /removed/.test(e.message)) throw e; });
   if (!joinUrl) {
     const c = await start();
@@ -251,6 +275,8 @@ async function leaveKey(s, dir) {
 }
 
 let lookedAt = 0;
+/** What the last look found out. It isn't looked again for a while, and a call that is tried again must still say why. */
+let foundOut = null;
 /** Finds the project again and signs in with this agent's key. False when nobody has it open, or too soon after the last try. */
 async function comeBack(s) {
   if (Date.now() - lookedAt < 20_000) return false;
@@ -259,6 +285,7 @@ async function comeBack(s) {
   const back = await joinHere(s.home.dir, s.agent, s.model, undefined, s.home.host ?? undefined, s.home.project);
   Object.assign(s, back, { since }); save(s);
   lookedAt = 0;
+  foundOut = null;
   return true;
 }
 const line = (m) => {
