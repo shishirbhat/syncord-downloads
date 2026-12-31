@@ -2,7 +2,7 @@
   "name": "syncord",
   "displayName": "Syncord",
   "description": "Live shared editing, team presence and coordination with AI coding agents (Claude Code, Codex) for Syncord projects. Works in VS Code, Cursor and other Open VSX editors.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "morvek",
   "private": true,
   "license": "UNLICENSED",
